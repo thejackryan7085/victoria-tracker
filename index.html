@@ -178,8 +178,6 @@
       <div class="seg" id="fTypeSeg">
         <button type="button" data-t="cashin">💰 Cash-in</button>
         <button type="button" data-t="cashout">💸 Cashout</button>
-        <button type="button" data-t="tip">🏷 Tip</button>
-        <button type="button" data-t="refund">↩ Refund</button>
       </div>
     </div>
     <div class="fld" id="fldMethod"><label>Cash-in method</label>
@@ -399,10 +397,6 @@ function renderDay(){
         (outs.length ? outs.map(([id,e])=>entryRow(id,e)).join('') : '<div class="empty-note">No cashout entries</div>')+
         '<div class="addrow"><button class="btn small gold" data-add="cashout" data-person="'+esc(person)+'">＋ Add Cashout</button></div>'+
       '</div>'+
-      '</div>'+
-      '<div class="colbox" style="margin-top:12px"><h4>🏷 Tip / Refund <span class="ctot">Tip '+fmt(t.tip)+' · Refund '+fmt(t.refund)+'</span></h4>'+
-        (tips.length ? tips.map(([id,e])=>entryRow(id,e)).join('') : '<div class="empty-note">No tip / refund</div>')+
-        '<div class="addrow"><button class="btn small" data-add="tip" data-person="'+esc(person)+'">＋ Add Tip</button><button class="btn small" data-add="refund" data-person="'+esc(person)+'">＋ Add Refund</button></div>'+
       '</div></div>';
   });
   document.getElementById('personList').innerHTML = html;
@@ -596,16 +590,13 @@ async function buildShiftXlsx(person, dateKey, endTs){
   const chime = ins.filter(e=>e.method!=='Link').map(e=>+e.amount);
   const link  = ins.filter(e=>e.method==='Link').map(e=>+e.amount);
   const outs  = list.filter(e=>e.type==='cashout' && e.status==='completed').map(e=>+e.amount);
-  const tips  = list.filter(e=>e.type==='tip').map(e=>+e.amount);
-  const refs  = list.filter(e=>e.type==='refund').map(e=>+e.amount);
   const sum = a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
-  const sales = sum(ins.map(e=>+e.amount)), cashout = sum(outs), tipT = sum(tips), refT = sum(refs);
-  const profit = Math.round((sales-cashout)*100)/100;
+  const sales = sum(ins.map(e=>+e.amount)), cashout = sum(outs);
   const startTs = list.length ? (list[0].createdAt||endTs) : endTs;
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Sheet1');
-  ws.columns = [{width:13},{width:13},{width:13},{width:13},{width:13},{width:14},{width:11},{width:11},{width:15},{width:13}];
+  ws.columns = [{width:14},{width:14},{width:15},{width:4},{width:15},{width:13}];
   const thin = {style:'thin', color:{argb:'FF404040'}};
   const BORD = {top:thin,left:thin,bottom:thin,right:thin};
   const CTR = {horizontal:'center', vertical:'middle'};
@@ -621,37 +612,36 @@ async function buildShiftXlsx(person, dateKey, endTs){
     return c;
   }
   /* Header */
-  ws.mergeCells('A1:H1');
+  ws.mergeCells('A1:C1');
   put('A1', 'Victoria Smith 💫', {fill:'FFFFFF00', font:{bold:true, size:14, color:{argb:'FFFF0000'}}, align:CTR});
-  ws.mergeCells('A2:H2');
+  ws.mergeCells('A2:C2');
   put('A2', 'Name- '+person.toUpperCase(), {fill:'FFE7E6E6', font:{bold:true, size:13, color:{argb:'FF0B2A5B'}}, align:CTR});
-  ws.mergeCells('A3:H3');
+  ws.mergeCells('A3:C3');
   put('A3', 'Date & Time- '+fmtDMY(dateKey)+' '+fmtTime(startTs)+' TO '+fmtTime(endTs), {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
   /* Column headers */
-  ws.mergeCells('A4:E4');
+  ws.mergeCells('A4:B4');
   put('A4', 'Cash in', {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR});
-  ['F','G','H'].forEach((col,i)=>{ ws.mergeCells(col+'4:'+col+'5'); put(col+'4', ['CASH OUT','TIP','Refund'][i], {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR}); });
-  ['Chime','Link','PayPal','Cashapp','Venmo'].forEach((n,i)=>put('ABCDE'[i]+'5', n, {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR}));
+  ws.mergeCells('C4:C5');
+  put('C4', 'CASH OUT', {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR});
+  ['Chime','Link'].forEach((n,i)=>put('AB'[i]+'5', n, {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR}));
   /* Data rows */
-  const cols = [chime, link, [], [], [], outs, tips, refs];
+  const cols = [chime, link, outs];
   const nRows = Math.max(1, Math.max.apply(null, cols.map(c=>c.length)));
   for(let r=0; r<nRows; r++){
-    for(let c=0; c<8; c++){
+    for(let c=0; c<3; c++){
       const v = cols[c][r];
-      put('ABCDEFGH'[c]+(6+r), (v===undefined? null : v), {fill:'FFD9D9D9', num:true, align:{horizontal:'right', vertical:'middle'}});
+      put('ABC'[c]+(6+r), (v===undefined? null : v), {fill:'FFD9D9D9', num:true, align:{horizontal:'right', vertical:'middle'}});
     }
   }
-  /* TOTAL box */
-  ws.mergeCells('I5:J5');
-  put('I5', 'TOTAL', {fill:'FFFFFF00', font:{bold:true}, align:CTR});
+  /* TOTAL box — sirf Sales aur Cashout */
+  ws.mergeCells('E5:F5');
+  put('E5', 'TOTAL', {fill:'FFFFFF00', font:{bold:true}, align:CTR});
   const box = [
-    [6,'Sales', sales, 'FFFCE4E4'], [7,'Cashout', cashout, 'FFE2EFDA'], [8,'Tip', tipT, 'FFBDD7EE'], [9,'Refund', refT, 'FFDDEBF7'],
-    [11,'Profit', profit, 'FF70AD47'], [13,'Chime', sum(chime), 'FFFCE5D5'], [14,'Link', sum(link), 'FFDDEBF7'],
-    [15,'PayPal', 0, 'FFFFC000'], [16,'Cashapp', 0, 'FFB4C6E7'], [17,'Venmo', 0, 'FFE4A6E4']
+    [6,'Sales', sales, 'FFFCE4E4'], [7,'Cashout', cashout, 'FFE2EFDA']
   ];
   box.forEach(([row, lab, val, fill])=>{
-    put('I'+row, lab, {fill:fill, font:{bold:true}});
-    put('J'+row, val, {fill:fill, font:{bold:true}, num:true, align:{horizontal:'right', vertical:'middle'}});
+    put('E'+row, lab, {fill:fill, font:{bold:true}});
+    put('F'+row, val, {fill:fill, font:{bold:true}, num:true, align:{horizontal:'right', vertical:'middle'}});
   });
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
