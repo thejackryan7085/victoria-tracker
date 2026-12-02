@@ -78,7 +78,9 @@
   .b-comp{background:rgba(53,194,110,.16);color:#5fd68d;border:1px solid rgba(53,194,110,.4)}
   .strike{opacity:.55} .strike .amt{text-decoration:line-through}
   .empty-note{color:var(--muted);font-size:13px;padding:8px 4px}
-  .addrow{display:flex;gap:8px;margin-top:10px}
+  .addrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+  .shiftin{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:13.5px;width:200px;color-scheme:dark}
+  .shiftin::placeholder{color:var(--muted)}
 
   .overlay{position:fixed;inset:0;background:rgba(3,8,18,.72);display:none;align-items:flex-end;justify-content:center;z-index:50}
   .overlay.open{display:flex}
@@ -171,15 +173,6 @@
 <div class="overlay" id="overlay">
   <div class="sheet">
     <h3 id="mTitle">Add entry</h3>
-    <div class="fld"><label>Person</label>
-      <select id="fPerson"></select>
-    </div>
-    <div class="fld"><label>Type</label>
-      <div class="seg" id="fTypeSeg">
-        <button type="button" data-t="cashin">💰 Cash-in</button>
-        <button type="button" data-t="cashout">💸 Cashout</button>
-      </div>
-    </div>
     <div class="fld" id="fldMethod"><label>Cash-in method</label>
       <div class="seg" id="fMethodSeg">
         <button type="button" data-m="Chime">Chime</button>
@@ -188,24 +181,6 @@
     </div>
     <div class="fld"><label>Amount ($)</label>
       <input id="fAmount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
-    </div>
-    <div class="fld" id="fldStatus"><label>Status</label>
-      <select id="fStatus"></select>
-    </div>
-    <div class="fld" id="fldConfirmer"><label>Confirmed by</label>
-      <select id="fConfirmer">
-        <option value="">—</option>
-        <option>Nobita</option>
-        <option>Anthony</option>
-        <option>Marvin Brady</option>
-      </select>
-    </div>
-    <div class="fld"><label>Note (optional — naam / $tag / detail)</label>
-      <input id="fNote" type="text" placeholder="e.g. $Michael-Meeks-70">
-    </div>
-    <div class="fld"><label>Screenshot (optional)</label>
-      <input id="fPhoto" type="file" accept="image/*">
-      <img id="photoPrev" alt="">
     </div>
     <div class="rowbtns">
       <button class="btn danger hidden" id="btnDelete">Delete</button>
@@ -379,10 +354,14 @@ function renderDay(){
     const tips = pl.filter(([id,e])=>e.type==='tip'||e.type==='refund');
     const t = totals(pl.map(([id,e])=>e));
     const sh = shifts[shiftKey(selDate, person)];
+    const ended = !!(sh && sh.endedAt);
     html += '<div class="person"><h3>👤 '+esc(person)+
       '<span class="net">Net <b class="'+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</b></span></h3>'+
       '<div class="addrow" style="margin:8px 0 2px">'+
-      (sh ? '<span class="badge b-comp">✓ SHIFT ENDED · '+new Date(sh.endedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'</span>'+
+      '<span style="font-size:13px;color:var(--muted)">🕐 Shift:</span>'+
+      '<input class="shiftin" id="shiftin-'+PEOPLE.indexOf(person)+'" placeholder="ex: 12am to 06am" value="'+esc(sh&&sh.timing?sh.timing:'')+'">'+
+      '<button class="btn small" data-shiftsave="'+esc(person)+'">Set Time</button>'+
+      (ended ? '<span class="badge b-comp">✓ SHIFT ENDED · '+new Date(sh.endedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'</span>'+
              '<button class="btn small" data-shiftxlsx="'+esc(person)+'">⬇ Shift .xlsx</button>'+
              '<button class="btn small" data-shiftreopen="'+esc(person)+'">↩ Reopen</button>'
           : '<button class="btn small gold" data-shiftend="'+esc(person)+'">🏁 End Shift (.xlsx)</button>')+
@@ -402,13 +381,17 @@ function renderDay(){
   document.getElementById('personList').innerHTML = html;
   document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click', ()=>openModal({person:b.getAttribute('data-person'), type:b.getAttribute('data-add')})));
   document.querySelectorAll('[data-editbtn]').forEach(b=>b.addEventListener('click', ev=>{ ev.stopPropagation(); openModal({id:b.getAttribute('data-editbtn')}); }));
-  document.querySelectorAll('[data-shiftend]').forEach(b=>b.addEventListener('click', ()=>endShift(b.getAttribute('data-shiftend'), b)));
+  document.querySelectorAll('[data-shiftend]').forEach(b=>b.addEventListener('click', ()=>endShift(b.getAttribute('data-shiftend'))));
   document.querySelectorAll('[data-shiftxlsx]').forEach(b=>b.addEventListener('click', ()=>{ const p=b.getAttribute('data-shiftxlsx'); const s=shifts[shiftKey(selDate,p)]; buildShiftXlsx(p, selDate, s?s.endedAt:Date.now()); }));
   document.querySelectorAll('[data-shiftreopen]').forEach(b=>b.addEventListener('click', ()=>{
-    const p=b.getAttribute('data-shiftreopen'); const now=Date.now();
-    if(reopenArm.person!==p || now-reopenArm.ts>4000){ reopenArm={person:p, ts:now}; b.textContent='↩ Pakka Reopen? Phir dabao'; return; }
-    reopenArm={person:null, ts:0};
-    db.ref('shifts').child(shiftKey(selDate,p)).remove();
+    const p=b.getAttribute('data-shiftreopen');
+    db.ref('shifts').child(shiftKey(selDate,p)).update({endedAt: null}); // timing bana rahega, sirf shift reopen
+  }));
+  document.querySelectorAll('[data-shiftsave]').forEach(b=>b.addEventListener('click', ()=>{
+    const p=b.getAttribute('data-shiftsave');
+    const inp=document.getElementById('shiftin-'+PEOPLE.indexOf(p));
+    const val=inp?inp.value.trim():'';
+    db.ref('shifts').child(shiftKey(selDate,p)).update({date: selDate, person: p, timing: val});
   }));
 }
 document.getElementById('backMonth').addEventListener('click', ()=>{ view='month'; render(); });
@@ -417,91 +400,47 @@ document.getElementById('prevD').addEventListener('click', ()=>shiftDay(-1));
 document.getElementById('nextD').addEventListener('click', ()=>shiftDay(1));
 
 /* ================= ENTRY MODAL ================= */
-let mId = null, mType = 'cashin', mMethod = 'Chime', mPhoto = '';
+let mId = null, mType = 'cashin', mMethod = 'Chime', mPerson = PEOPLE[0];
 const $ = id=>document.getElementById(id);
-function fillPersonOptions(sel){
-  $('fPerson').innerHTML = PEOPLE.map(p=>'<option'+(p===sel?' selected':'')+'>'+esc(p)+'</option>').join('');
-}
-function fillStatusOptions(){
-  const cur = $('fStatus').value;
-  const opts = mType==='cashin'
-    ? [['pending','⏳ Pending'],['received','✓ Received'],['not_received','✗ Not Received']]
-    : [['pending','⏳ Pending'],['completed','✓ Completed']];
-  $('fStatus').innerHTML = opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('');
-  if(opts.some(o=>o[0]===cur)) $('fStatus').value = cur; // method/type badalne par status reset na ho
-}
 function syncModalType(){
-  const simple = (mType==='tip' || mType==='refund');
-  document.querySelectorAll('#fTypeSeg button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-t')===mType));
   document.querySelectorAll('#fMethodSeg button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-m')===mMethod));
   $('fldMethod').classList.toggle('hidden', mType!=='cashin');
-  $('fldConfirmer').classList.toggle('hidden', mType!=='cashin');
-  $('fldStatus').classList.toggle('hidden', simple);
-  if(!simple) fillStatusOptions();
 }
 function openModal(o){
-  mPhoto = '';
   delArm = false; $('btnDelete').textContent = 'Delete';
-  $('photoPrev').style.display='none'; $('fPhoto').value='';
   if(o.id){
     const e = entries[o.id]; if(!e) return;
-    mId = o.id; mType = e.type; mMethod = e.method||'Chime';
-    $('mTitle').textContent = 'Edit entry';
-    fillPersonOptions(e.person);
+    mId = o.id; mType = e.type; mMethod = e.method||'Chime'; mPerson = e.person;
+    $('mTitle').textContent = 'Edit '+(mType==='cashin'?'Cash-in':'Cashout')+' — '+e.person+' · '+selDate;
     $('fAmount').value = e.amount;
-    $('fNote').value = e.note||'';
-    $('fConfirmer').value = e.confirmer||'';
     syncModalType();
-    $('fStatus').value = e.status;
-    if(e.photo){ mPhoto = e.photo; $('photoPrev').src = e.photo; $('photoPrev').style.display='block'; }
     $('btnDelete').classList.remove('hidden');
   } else {
-    mId = null; mType = o.type||'cashin'; mMethod = 'Chime';
-    $('mTitle').textContent = 'Add '+({cashin:'Cash-in',cashout:'Cashout',tip:'Tip',refund:'Refund'})[mType]+' — '+selDate;
-    fillPersonOptions(o.person||PEOPLE[0]);
-    $('fAmount').value = ''; $('fNote').value = ''; $('fConfirmer').value = '';
+    mId = null; mType = o.type||'cashin'; mMethod = 'Chime'; mPerson = o.person||PEOPLE[0];
+    $('mTitle').textContent = 'Add '+(mType==='cashin'?'Cash-in':'Cashout')+' — '+mPerson+' · '+selDate;
+    $('fAmount').value = '';
     syncModalType();
-    $('fStatus').value = (mType==='cashin' ? 'received' : 'completed');
     $('btnDelete').classList.add('hidden');
   }
   $('overlay').classList.add('open');
 }
 function closeModal(){ $('overlay').classList.remove('open'); }
-document.querySelectorAll('#fTypeSeg button').forEach(b=>b.addEventListener('click', ()=>{ mType=b.getAttribute('data-t'); syncModalType(); }));
 document.querySelectorAll('#fMethodSeg button').forEach(b=>b.addEventListener('click', ()=>{ mMethod=b.getAttribute('data-m'); syncModalType(); }));
-$('fPhoto').addEventListener('change', ()=>{
-  const f = $('fPhoto').files[0]; if(!f) return;
-  const rd = new FileReader();
-  rd.onload = ()=>{
-    const img = new Image();
-    img.onload = ()=>{
-      const max = 1000, sc = Math.min(1, max/Math.max(img.width,img.height));
-      const cv = document.createElement('canvas');
-      cv.width = Math.round(img.width*sc); cv.height = Math.round(img.height*sc);
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      mPhoto = cv.toDataURL('image/jpeg', 0.72);
-      $('photoPrev').src = mPhoto; $('photoPrev').style.display='block';
-    };
-    img.src = rd.result;
-  };
-  rd.readAsDataURL(f);
-});
 $('btnCancel').addEventListener('click', closeModal);
 $('overlay').addEventListener('click', e=>{ if(e.target===$('overlay')) closeModal(); });
 $('btnSave').addEventListener('click', ()=>{
   const amt = parseFloat($('fAmount').value);
   if(!(amt>0)){ alert('Amount sahi daalo.'); return; }
-  const simple = (mType==='tip' || mType==='refund');
   const data = {
     date: selDate,
-    person: $('fPerson').value,
+    person: mPerson,
     type: mType,
     method: mType==='cashin' ? mMethod : '',
     amount: Math.round(amt*100)/100,
-    status: simple ? 'done' : $('fStatus').value,
-    confirmer: mType==='cashin' ? $('fConfirmer').value : '',
-    note: $('fNote').value.trim(),
-    photo: mPhoto || '',
+    status: mType==='cashin' ? 'received' : 'completed',
+    confirmer: '',
+    note: '',
+    photo: '',
     createdAt: (mId && entries[mId] && entries[mId].createdAt) || Date.now()
   };
   const done = ()=>{ closeModal(); };
@@ -581,7 +520,6 @@ $('btnXlsx').addEventListener('click', ()=>{
 
 /* ================= SHIFTS + SHIFT .XLSX (screenshot format) ================= */
 let shifts = {};
-let reopenArm = {person:null, ts:0};
 function shiftKey(date, person){ return date+'_'+PEOPLE.indexOf(person); }
 db.ref('shifts').on('value', snap=>{ shifts = snap.val()||{}; if(view==='day') renderDay(); });
 
@@ -592,17 +530,9 @@ function fmtTime(ts){
 }
 function fmtDMY(k){ const p=parseKey(k); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y; }
 
-let shiftArm = {person:null, ts:0};
-function endShift(person, btn){
-  const now = Date.now();
-  if(shiftArm.person!==person || now-shiftArm.ts>4000){
-    shiftArm = {person:person, ts:now};
-    if(btn) btn.textContent = '🏁 Pakka End Shift? Phir se dabao';
-    return;
-  }
-  shiftArm = {person:null, ts:0};
+function endShift(person){
   const ts = Date.now();
-  db.ref('shifts').child(shiftKey(selDate, person)).set({date: selDate, person: person, endedAt: ts})
+  db.ref('shifts').child(shiftKey(selDate, person)).update({date: selDate, person: person, endedAt: ts})
     .then(()=>buildShiftXlsx(person, selDate, ts));
 }
 
@@ -640,7 +570,9 @@ async function buildShiftXlsx(person, dateKey, endTs){
   ws.mergeCells('A2:C2');
   put('A2', 'Name- '+person.toUpperCase(), {fill:'FFE7E6E6', font:{bold:true, size:13, color:{argb:'FF0B2A5B'}}, align:CTR});
   ws.mergeCells('A3:C3');
-  put('A3', 'Date & Time- '+fmtDMY(dateKey)+' '+fmtTime(startTs)+' TO '+fmtTime(endTs), {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
+  const shRec = shifts[shiftKey(dateKey, person)];
+  const timingTxt = (shRec && shRec.timing) ? shRec.timing : (fmtTime(startTs)+' TO '+fmtTime(endTs));
+  put('A3', 'Date & Time- '+fmtDMY(dateKey)+' '+timingTxt, {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
   /* Column headers */
   ws.mergeCells('A4:B4');
   put('A4', 'Cash in', {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR});
@@ -656,11 +588,12 @@ async function buildShiftXlsx(person, dateKey, endTs){
       put('ABC'[c]+(6+r), (v===undefined? null : v), {fill:'FFD9D9D9', num:true, align:{horizontal:'right', vertical:'middle'}});
     }
   }
-  /* TOTAL box — sirf Sales aur Cashout */
+  /* TOTAL box — Sales, Cashout, Profit */
   ws.mergeCells('E5:F5');
   put('E5', 'TOTAL', {fill:'FFFFFF00', font:{bold:true}, align:CTR});
+  const profit = Math.round((sales-cashout)*100)/100;
   const box = [
-    [6,'Sales', sales, 'FFFCE4E4'], [7,'Cashout', cashout, 'FFE2EFDA']
+    [6,'Sales', sales, 'FFFCE4E4'], [7,'Cashout', cashout, 'FFE2EFDA'], [8,'Profit', profit, 'FF70AD47']
   ];
   box.forEach(([row, lab, val, fill])=>{
     put('E'+row, lab, {fill:fill, font:{bold:true}});
