@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Victoria Smith — Group Payments Tracker</title>
+<meta name="theme-color" content="#0b1e3a">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --navy:#0b1e3a; --navy2:#12294d; --card:#132c52; --card2:#0f2547;
+    --gold:#e8b64c; --gold2:#c9932b; --ink:#eef2f8; --muted:#9db1cc;
+    --green:#35c26e; --red:#e5534b; --amber:#e8a13a; --line:rgba(232,182,76,.25);
+  }
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#081630,#0b1e3a 30%);color:var(--ink);min-height:100vh}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit}
+  .wrap{max-width:1060px;margin:0 auto;padding:14px 14px 60px}
+
+  header.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 2px 14px}
+  .logo{font-size:26px}
+  .ttl{font-size:21px;font-weight:800;letter-spacing:.4px}
+  .ttl span{color:var(--gold)}
+  .sub{font-size:12px;color:var(--muted)}
+  .spacer{flex:1}
+  .btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600}
+  .btn:hover{border-color:var(--gold)}
+  .btn.gold{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#23180a;border:none}
+  .btn.small{padding:6px 10px;font-size:13px;border-radius:8px}
+  .btn.danger{border-color:rgba(229,83,75,.5);color:#ff9d97}
+
+  .monthbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+  .monthbar .mname{font-size:20px;font-weight:800;min-width:170px}
+  .monthbar input[type=month]{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 10px;font-size:14px;color-scheme:dark}
+
+  .sumcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .sumcard{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:14px}
+  .sumcard .lab{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .sumcard .val{font-size:24px;font-weight:800;margin-top:4px}
+  .sumcard .det{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+
+  .cal{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:12px}
+  .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+  .dow{font-size:11.5px;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.5px;padding:4px 0}
+  .cell{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:11px;min-height:86px;padding:7px 8px;cursor:pointer;position:relative}
+  .cell:hover{border-color:var(--gold)}
+  .cell.empty{background:transparent;border:none;cursor:default}
+  .cell.today{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .cell .dnum{font-weight:800;font-size:15px}
+  .cell .ln{font-size:11.5px;margin-top:3px;line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden}
+  .cell .ln b{font-weight:700}
+  .cell .pend{position:absolute;top:6px;right:7px;font-size:10.5px;color:var(--amber);font-weight:700}
+  @media(max-width:640px){ .cell{min-height:70px;padding:5px 6px} .cell .ln{font-size:10px} .cell .dnum{font-size:13px} }
+
+  .dayhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .dayhead .dtitle{font-size:20px;font-weight:800}
+  .person{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+  .person h3{font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .person h3 .net{margin-left:auto;font-size:14px;color:var(--muted)}
+  .person h3 .net b{font-size:16px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+  @media(max-width:700px){ .cols{grid-template-columns:1fr} }
+  .colbox{background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px}
+  .colbox h4{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);display:flex;align-items:center}
+  .colbox h4 .ctot{margin-left:auto;color:var(--ink);font-size:14px;letter-spacing:0;text-transform:none}
+  .erow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px dashed rgba(255,255,255,.08);font-size:14px}
+  .erow:last-child{border-bottom:none}
+  .erow .amt{font-weight:800;min-width:74px}
+  .erow .meta{color:var(--muted);font-size:12px;line-height:1.35}
+  .erow img.thumb{width:34px;height:34px;object-fit:cover;border-radius:7px;border:1px solid var(--line)}
+  .badge{font-size:10.5px;font-weight:800;padding:2.5px 8px;border-radius:20px;letter-spacing:.3px;white-space:nowrap}
+  .b-chime{background:rgba(53,194,110,.16);color:#5fd68d;border:1px solid rgba(53,194,110,.4)}
+  .b-link{background:rgba(88,150,255,.16);color:#8db4ff;border:1px solid rgba(88,150,255,.4)}
+  .b-rec{background:rgba(53,194,110,.16);color:#5fd68d;border:1px solid rgba(53,194,110,.4)}
+  .b-notrec{background:rgba(229,83,75,.15);color:#ff9d97;border:1px solid rgba(229,83,75,.45)}
+  .b-pend{background:rgba(232,161,58,.14);color:#f0b45c;border:1px solid rgba(232,161,58,.45)}
+  .b-comp{background:rgba(53,194,110,.16);color:#5fd68d;border:1px solid rgba(53,194,110,.4)}
+  .strike{opacity:.55} .strike .amt{text-decoration:line-through}
+  .empty-note{color:var(--muted);font-size:13px;padding:8px 4px}
+  .addrow{display:flex;gap:8px;margin-top:10px}
+
+  .overlay{position:fixed;inset:0;background:rgba(3,8,18,.72);display:none;align-items:flex-end;justify-content:center;z-index:50}
+  .overlay.open{display:flex}
+  .sheet{background:var(--navy2);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:18px}
+  @media(min-width:640px){ .overlay{align-items:center} .sheet{border-radius:18px} }
+  .sheet h3{font-size:18px;margin-bottom:12px}
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+  .fld input,.fld select,.fld textarea{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:11px;font-size:16px;color-scheme:dark}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:15px}
+  .seg button.on{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#23180a;border:none}
+  .sheet .rowbtns{display:flex;gap:8px;margin-top:14px}
+  .sheet .rowbtns .btn{flex:1;padding:12px}
+  #photoPrev{max-width:100%;border-radius:10px;margin-top:8px;display:none}
+
+  table.rep{width:100%;border-collapse:collapse;font-size:13.5px;margin:10px 0 20px}
+  table.rep th,table.rep td{border:1px solid rgba(255,255,255,.12);padding:7px 8px;text-align:right}
+  table.rep th{background:var(--card);color:var(--gold);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  table.rep td:first-child,table.rep th:first-child{text-align:left}
+  table.rep tr.tot td{font-weight:800;background:rgba(232,182,76,.08)}
+  .repsec{font-size:17px;font-weight:800;margin:18px 0 4px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+  .hidden{display:none!important}
+  @media print{
+    body{background:#fff;color:#000}
+    .noprint{display:none!important}
+    .wrap{max-width:none}
+    table.rep th,table.rep td{border-color:#999;color:#000}
+    table.rep th{background:#eee;color:#000}
+    .sumcard,.person,.cal{border-color:#999;background:#fff;color:#000}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top noprint">
+    <div class="logo">👑</div>
+    <div>
+      <div class="ttl">Victoria <span>Smith</span></div>
+      <div class="sub">Group Payments · Cash-in / Cashout · Live</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="btnToday">Today</button>
+    <button class="btn gold" id="btnReport">📊 Monthly Report</button>
+  </header>
+
+  <!-- ============ MONTH VIEW ============ -->
+  <section id="viewMonth">
+    <div class="monthbar noprint">
+      <button class="btn" id="prevM">‹</button>
+      <div class="mname" id="mName">—</div>
+      <button class="btn" id="nextM">›</button>
+      <input type="month" id="monthPick">
+    </div>
+    <div class="sumcards" id="monthSums"></div>
+    <div class="cal"><div class="calgrid" id="calGrid"></div></div>
+    <p class="hint">Kisi bhi date par click karo — us din ki saari entries khul jayengi. Sirf <b>Received</b> wale Cash-in aur <b>Completed</b> wale Cashout hi totals me gine jate hain.</p>
+  </section>
+
+  <!-- ============ DAY VIEW ============ -->
+  <section id="viewDay" class="hidden">
+    <div class="dayhead noprint">
+      <button class="btn" id="backMonth">‹ Calendar</button>
+      <div class="dtitle" id="dayTitle">—</div>
+      <div class="spacer"></div>
+      <button class="btn small" id="prevD">‹ Prev day</button>
+      <button class="btn small" id="nextD">Next day ›</button>
+    </div>
+    <div class="sumcards" id="daySums"></div>
+    <div id="personList"></div>
+  </section>
+
+  <!-- ============ REPORT VIEW ============ -->
+  <section id="viewReport" class="hidden">
+    <div class="dayhead noprint">
+      <button class="btn" id="backFromReport">‹ Back</button>
+      <div class="dtitle" id="repTitle">Monthly Report</div>
+      <div class="spacer"></div>
+      <button class="btn" id="btnXlsx">⬇ Excel (.xlsx)</button>
+      <button class="btn gold" id="btnPrint">🖨 Print / PDF</button>
+    </div>
+    <div id="reportBody"></div>
+  </section>
+
+</div>
+
+<!-- ============ ENTRY MODAL ============ -->
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h3 id="mTitle">Add entry</h3>
+    <div class="fld"><label>Person</label>
+      <select id="fPerson"></select>
+    </div>
+    <div class="fld"><label>Type</label>
+      <div class="seg" id="fTypeSeg">
+        <button type="button" data-t="cashin">💰 Cash-in</button>
+        <button type="button" data-t="cashout">💸 Cashout</button>
+        <button type="button" data-t="tip">🏷 Tip</button>
+        <button type="button" data-t="refund">↩ Refund</button>
+      </div>
+    </div>
+    <div class="fld" id="fldMethod"><label>Cash-in method</label>
+      <div class="seg" id="fMethodSeg">
+        <button type="button" data-m="Chime">Chime</button>
+        <button type="button" data-m="Link">Link</button>
+      </div>
+    </div>
+    <div class="fld"><label>Amount ($)</label>
+      <input id="fAmount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+    </div>
+    <div class="fld" id="fldStatus"><label>Status</label>
+      <select id="fStatus"></select>
+    </div>
+    <div class="fld" id="fldConfirmer"><label>Confirmed by</label>
+      <select id="fConfirmer">
+        <option value="">—</option>
+        <option>Nobita</option>
+        <option>Anthony</option>
+        <option>Marvin Brady</option>
+      </select>
+    </div>
+    <div class="fld"><label>Note (optional — naam / $tag / detail)</label>
+      <input id="fNote" type="text" placeholder="e.g. $Michael-Meeks-70">
+    </div>
+    <div class="fld"><label>Screenshot (optional)</label>
+      <input id="fPhoto" type="file" accept="image/*">
+      <img id="photoPrev" alt="">
+    </div>
+    <div class="rowbtns">
+      <button class="btn danger hidden" id="btnDelete">Delete</button>
+      <button class="btn" id="btnCancel">Cancel</button>
+      <button class="btn gold" id="btnSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>
+/* ================= Victoria Tracker ================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyAuYKbnf5AINTBDkIjrA8YB70o-y1JovvM",
+  authDomain: "victoria-tracker-a7687.firebaseapp.com",
+  databaseURL: "https://victoria-tracker-a7687-default-rtdb.firebaseio.com",
+  projectId: "victoria-tracker-a7687",
+  storageBucket: "victoria-tracker-a7687.firebasestorage.app",
+  messagingSenderId: "944762475423",
+  appId: "1:944762475423:web:fc3356ac21f1b30095e3aa"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const ENTRIES_REF = db.ref('entries');
+
+const PEOPLE = ['Jack Ryan','Panda','James','Michael'];
+const CONFIRMERS = ['Nobita','Anthony','Marvin Brady'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let entries = {};            // id -> entry
+let view = 'month';          // month | day | report
+const nowD = new Date();
+let curY = nowD.getFullYear(), curM = nowD.getMonth();   // month being viewed
+let selDate = keyOf(nowD.getFullYear(), nowD.getMonth(), nowD.getDate()); // selected day key
+
+function keyOf(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function todayKey(){ const t=new Date(); return keyOf(t.getFullYear(),t.getMonth(),t.getDate()); }
+function parseKey(k){ const p=k.split('-'); return {y:+p[0], m:+p[1]-1, d:+p[2]}; }
+function fmt(n){ const v=Math.round((+n||0)*100)/100; return (v<0?'-$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function counted(e){
+  if(e.type==='cashin') return e.status==='received';
+  if(e.type==='cashout') return e.status==='completed';
+  return true; // tip / refund always count in their own totals
+}
+
+/* totals for a list of entries */
+function totals(list){
+  const t = { inChime:0, inLink:0, inTotal:0, outTotal:0, profit:0, pendIn:0, pendOut:0, nIn:0, nOut:0, tip:0, refund:0 };
+  list.forEach(e=>{
+    const a = +e.amount||0;
+    if(e.type==='cashin'){
+      if(e.status==='received'){ t.inTotal+=a; if(e.method==='Link') t.inLink+=a; else t.inChime+=a; t.nIn++; }
+      else if(e.status==='pending'){ t.pendIn+=a; }
+    } else if(e.type==='cashout'){
+      if(e.status==='completed'){ t.outTotal+=a; t.nOut++; }
+      else if(e.status==='pending'){ t.pendOut+=a; }
+    } else if(e.type==='tip'){ t.tip+=a; }
+    else if(e.type==='refund'){ t.refund+=a; }
+  });
+  t.profit = t.inTotal - t.outTotal;
+  return t;
+}
+function dayEntries(dateKey){ return Object.values(entries).filter(e=>e.date===dateKey); }
+function monthEntries(y,m){
+  const pre = y+'-'+String(m+1).padStart(2,'0')+'-';
+  return Object.values(entries).filter(e=>e.date && e.date.indexOf(pre)===0);
+}
+
+ENTRIES_REF.on('value', snap=>{ entries = snap.val()||{}; render(); });
+
+function render(){
+  document.getElementById('viewMonth').classList.toggle('hidden', view!=='month');
+  document.getElementById('viewDay').classList.toggle('hidden', view!=='day');
+  document.getElementById('viewReport').classList.toggle('hidden', view!=='report');
+  if(view==='month') renderMonth();
+  else if(view==='day') renderDay();
+  else renderReport();
+}
+
+/* ================= MONTH VIEW ================= */
+function sumCardsHTML(t, label){
+  return ''+
+  '<div class="sumcard"><div class="lab">'+label+' Cash-in</div><div class="val pos">'+fmt(t.inTotal)+'</div><div class="det">Chime '+fmt(t.inChime)+' · Link '+fmt(t.inLink)+'</div></div>'+
+  '<div class="sumcard"><div class="lab">'+label+' Cashout</div><div class="val neg">'+fmt(t.outTotal)+'</div><div class="det">'+t.nOut+' cashouts</div></div>'+
+  '<div class="sumcard"><div class="lab">'+label+' Profit</div><div class="val '+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</div><div class="det">Cash-in − Cashout'+((t.tip||t.refund)?' · Tip '+fmt(t.tip)+' · Refund '+fmt(t.refund):'')+'</div></div>'+
+  (t.pendIn>0||t.pendOut>0 ? '<div class="sumcard"><div class="lab">⏳ Pending (not counted)</div><div class="val" style="color:var(--amber)">'+fmt(t.pendIn+t.pendOut)+'</div><div class="det">In '+fmt(t.pendIn)+' · Out '+fmt(t.pendOut)+'</div></div>' : '');
+}
+
+function renderMonth(){
+  document.getElementById('mName').textContent = MONTHS[curM]+' '+curY;
+  document.getElementById('monthPick').value = curY+'-'+String(curM+1).padStart(2,'0');
+  const mt = totals(monthEntries(curY,curM));
+  document.getElementById('monthSums').innerHTML = sumCardsHTML(mt,'Month');
+
+  const first = new Date(curY, curM, 1);
+  const startDay = first.getDay(); // 0=Sun
+  const dim = new Date(curY, curM+1, 0).getDate();
+  const dows = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let html = dows.map(d=>'<div class="dow">'+d+'</div>').join('');
+  for(let i=0;i<startDay;i++) html += '<div class="cell empty"></div>';
+  const tk = todayKey();
+  for(let d=1; d<=dim; d++){
+    const k = keyOf(curY,curM,d);
+    const list = dayEntries(k);
+    const t = totals(list);
+    const pend = list.filter(e=>e.status==='pending').length;
+    let lines = '';
+    if(list.length){
+      lines = '<div class="ln">In <b class="pos">'+fmt(t.inTotal)+'</b></div>'+
+              '<div class="ln">Out <b class="neg">'+fmt(t.outTotal)+'</b></div>'+
+              '<div class="ln">Profit <b class="'+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</b></div>';
+    }
+    html += '<div class="cell'+(k===tk?' today':'')+'" data-date="'+k+'"><div class="dnum">'+d+'</div>'+lines+(pend?'<div class="pend">⏳'+pend+'</div>':'')+'</div>';
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  document.querySelectorAll('#calGrid .cell[data-date]').forEach(c=>{
+    c.addEventListener('click', ()=>{ selDate = c.getAttribute('data-date'); view='day'; render(); window.scrollTo(0,0); });
+  });
+}
+
+document.getElementById('prevM').addEventListener('click', ()=>{ curM--; if(curM<0){curM=11;curY--;} render(); });
+document.getElementById('nextM').addEventListener('click', ()=>{ curM++; if(curM>11){curM=0;curY++;} render(); });
+document.getElementById('monthPick').addEventListener('change', e=>{
+  if(!e.target.value) return; const p=e.target.value.split('-'); curY=+p[0]; curM=+p[1]-1; render();
+});
+document.getElementById('btnToday').addEventListener('click', ()=>{
+  const t=new Date(); curY=t.getFullYear(); curM=t.getMonth(); selDate=todayKey(); view='day'; render(); window.scrollTo(0,0);
+});
+
+/* ================= DAY VIEW ================= */
+function statusBadge(e){
+  if(e.type==='tip') return '<span class="badge b-link">🏷 TIP</span>';
+  if(e.type==='refund') return '<span class="badge b-notrec">↩ REFUND</span>';
+  if(e.type==='cashin'){
+    if(e.status==='received') return '<span class="badge b-rec">✓ RECEIVED</span>';
+    if(e.status==='not_received') return '<span class="badge b-notrec">✗ NOT RECEIVED</span>';
+    return '<span class="badge b-pend">⏳ PENDING</span>';
+  }
+  if(e.status==='completed') return '<span class="badge b-comp">✓ COMPLETED</span>';
+  return '<span class="badge b-pend">⏳ PENDING</span>';
+}
+function entryRow(id, e){
+  const meta = [];
+  if(e.confirmer) meta.push('by '+esc(e.confirmer));
+  if(e.note) meta.push(esc(e.note));
+  const methodBadge = e.type==='cashin' ? '<span class="badge '+(e.method==='Link'?'b-link':'b-chime')+'">'+esc(e.method||'Chime')+'</span>' : '';
+  return '<div class="erow'+(counted(e)?'':' strike')+'" data-edit="'+id+'">'+
+    '<div class="amt">'+fmt(e.amount)+'</div>'+ methodBadge + statusBadge(e)+
+    (e.photo ? '<img class="thumb" src="'+e.photo+'" alt="">' : '')+
+    '<div class="meta">'+meta.join('<br>')+'</div>'+
+    '<div class="spacer"></div><button class="btn small" data-editbtn="'+id+'">✎</button></div>';
+}
+function renderDay(){
+  const p = parseKey(selDate);
+  curY = p.y; curM = p.m;
+  const dname = new Date(p.y,p.m,p.d).toLocaleDateString('en-US',{weekday:'long'});
+  document.getElementById('dayTitle').textContent = p.d+' '+MONTHS[p.m]+' '+p.y+' · '+dname;
+  const list = dayEntries(selDate);
+  document.getElementById('daySums').innerHTML = sumCardsHTML(totals(list),'Day');
+
+  let html = '';
+  PEOPLE.forEach(person=>{
+    const pl = Object.entries(entries).filter(([id,e])=>e.date===selDate && e.person===person)
+               .sort((a,b)=>(a[1].createdAt||0)-(b[1].createdAt||0));
+    const ins  = pl.filter(([id,e])=>e.type==='cashin');
+    const outs = pl.filter(([id,e])=>e.type==='cashout');
+    const tips = pl.filter(([id,e])=>e.type==='tip'||e.type==='refund');
+    const t = totals(pl.map(([id,e])=>e));
+    const sh = shifts[shiftKey(selDate, person)];
+    html += '<div class="person"><h3>👤 '+esc(person)+
+      '<span class="net">Net <b class="'+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</b></span></h3>'+
+      '<div class="addrow" style="margin:8px 0 2px">'+
+      (sh ? '<span class="badge b-comp">✓ SHIFT ENDED · '+new Date(sh.endedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'</span>'+
+             '<button class="btn small" data-shiftxlsx="'+esc(person)+'">⬇ Shift .xlsx</button>'+
+             '<button class="btn small" data-shiftreopen="'+esc(person)+'">↩ Reopen</button>'
+          : '<button class="btn small gold" data-shiftend="'+esc(person)+'">🏁 End Shift (.xlsx)</button>')+
+      '</div>'+
+      '<div class="cols">'+
+      '<div class="colbox"><h4>💰 Cash-in <span class="ctot">'+fmt(t.inTotal)+'</span></h4>'+
+        (ins.length ? ins.map(([id,e])=>entryRow(id,e)).join('') : '<div class="empty-note">No cash-in entries</div>')+
+        '<div class="det" style="font-size:12px;color:var(--muted);padding:4px">Chime '+fmt(t.inChime)+' · Link '+fmt(t.inLink)+'</div>'+
+        '<div class="addrow"><button class="btn small gold" data-add="cashin" data-person="'+esc(person)+'">＋ Add Cash-in</button></div>'+
+      '</div>'+
+      '<div class="colbox"><h4>💸 Cashout <span class="ctot">'+fmt(t.outTotal)+'</span></h4>'+
+        (outs.length ? outs.map(([id,e])=>entryRow(id,e)).join('') : '<div class="empty-note">No cashout entries</div>')+
+        '<div class="addrow"><button class="btn small gold" data-add="cashout" data-person="'+esc(person)+'">＋ Add Cashout</button></div>'+
+      '</div>'+
+      '</div>'+
+      '<div class="colbox" style="margin-top:12px"><h4>🏷 Tip / Refund <span class="ctot">Tip '+fmt(t.tip)+' · Refund '+fmt(t.refund)+'</span></h4>'+
+        (tips.length ? tips.map(([id,e])=>entryRow(id,e)).join('') : '<div class="empty-note">No tip / refund</div>')+
+        '<div class="addrow"><button class="btn small" data-add="tip" data-person="'+esc(person)+'">＋ Add Tip</button><button class="btn small" data-add="refund" data-person="'+esc(person)+'">＋ Add Refund</button></div>'+
+      '</div></div>';
+  });
+  document.getElementById('personList').innerHTML = html;
+  document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click', ()=>openModal({person:b.getAttribute('data-person'), type:b.getAttribute('data-add')})));
+  document.querySelectorAll('[data-editbtn]').forEach(b=>b.addEventListener('click', ev=>{ ev.stopPropagation(); openModal({id:b.getAttribute('data-editbtn')}); }));
+  document.querySelectorAll('[data-shiftend]').forEach(b=>b.addEventListener('click', ()=>endShift(b.getAttribute('data-shiftend'))));
+  document.querySelectorAll('[data-shiftxlsx]').forEach(b=>b.addEventListener('click', ()=>{ const p=b.getAttribute('data-shiftxlsx'); const s=shifts[shiftKey(selDate,p)]; buildShiftXlsx(p, selDate, s?s.endedAt:Date.now()); }));
+  document.querySelectorAll('[data-shiftreopen]').forEach(b=>b.addEventListener('click', ()=>{ const p=b.getAttribute('data-shiftreopen'); if(confirm(p+' ki shift reopen karein?')) db.ref('shifts').child(shiftKey(selDate,p)).remove(); }));
+}
+document.getElementById('backMonth').addEventListener('click', ()=>{ view='month'; render(); });
+function shiftDay(n){ const p=parseKey(selDate); const d=new Date(p.y,p.m,p.d+n); selDate=keyOf(d.getFullYear(),d.getMonth(),d.getDate()); render(); window.scrollTo(0,0); }
+document.getElementById('prevD').addEventListener('click', ()=>shiftDay(-1));
+document.getElementById('nextD').addEventListener('click', ()=>shiftDay(1));
+
+/* ================= ENTRY MODAL ================= */
+let mId = null, mType = 'cashin', mMethod = 'Chime', mPhoto = '';
+const $ = id=>document.getElementById(id);
+function fillPersonOptions(sel){
+  $('fPerson').innerHTML = PEOPLE.map(p=>'<option'+(p===sel?' selected':'')+'>'+esc(p)+'</option>').join('');
+}
+function fillStatusOptions(){
+  const opts = mType==='cashin'
+    ? [['pending','⏳ Pending'],['received','✓ Received'],['not_received','✗ Not Received']]
+    : [['pending','⏳ Pending'],['completed','✓ Completed']];
+  $('fStatus').innerHTML = opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('');
+}
+function syncModalType(){
+  const simple = (mType==='tip' || mType==='refund');
+  document.querySelectorAll('#fTypeSeg button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-t')===mType));
+  document.querySelectorAll('#fMethodSeg button').forEach(b=>b.classList.toggle('on', b.getAttribute('data-m')===mMethod));
+  $('fldMethod').classList.toggle('hidden', mType!=='cashin');
+  $('fldConfirmer').classList.toggle('hidden', mType!=='cashin');
+  $('fldStatus').classList.toggle('hidden', simple);
+  if(!simple) fillStatusOptions();
+}
+function openModal(o){
+  mPhoto = '';
+  $('photoPrev').style.display='none'; $('fPhoto').value='';
+  if(o.id){
+    const e = entries[o.id]; if(!e) return;
+    mId = o.id; mType = e.type; mMethod = e.method||'Chime';
+    $('mTitle').textContent = 'Edit entry';
+    fillPersonOptions(e.person);
+    $('fAmount').value = e.amount;
+    $('fNote').value = e.note||'';
+    $('fConfirmer').value = e.confirmer||'';
+    syncModalType();
+    $('fStatus').value = e.status;
+    if(e.photo){ mPhoto = e.photo; $('photoPrev').src = e.photo; $('photoPrev').style.display='block'; }
+    $('btnDelete').classList.remove('hidden');
+  } else {
+    mId = null; mType = o.type||'cashin'; mMethod = 'Chime';
+    $('mTitle').textContent = 'Add '+({cashin:'Cash-in',cashout:'Cashout',tip:'Tip',refund:'Refund'})[mType]+' — '+selDate;
+    fillPersonOptions(o.person||PEOPLE[0]);
+    $('fAmount').value = ''; $('fNote').value = ''; $('fConfirmer').value = '';
+    syncModalType();
+    $('fStatus').value = (mType==='cashin' ? 'received' : 'completed');
+    $('btnDelete').classList.add('hidden');
+  }
+  $('overlay').classList.add('open');
+}
+function closeModal(){ $('overlay').classList.remove('open'); }
+document.querySelectorAll('#fTypeSeg button').forEach(b=>b.addEventListener('click', ()=>{ mType=b.getAttribute('data-t'); syncModalType(); }));
+document.querySelectorAll('#fMethodSeg button').forEach(b=>b.addEventListener('click', ()=>{ mMethod=b.getAttribute('data-m'); syncModalType(); }));
+$('fPhoto').addEventListener('change', ()=>{
+  const f = $('fPhoto').files[0]; if(!f) return;
+  const rd = new FileReader();
+  rd.onload = ()=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const max = 1000, sc = Math.min(1, max/Math.max(img.width,img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width*sc); cv.height = Math.round(img.height*sc);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      mPhoto = cv.toDataURL('image/jpeg', 0.72);
+      $('photoPrev').src = mPhoto; $('photoPrev').style.display='block';
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+});
+$('btnCancel').addEventListener('click', closeModal);
+$('overlay').addEventListener('click', e=>{ if(e.target===$('overlay')) closeModal(); });
+$('btnSave').addEventListener('click', ()=>{
+  const amt = parseFloat($('fAmount').value);
+  if(!(amt>0)){ alert('Amount sahi daalo.'); return; }
+  const simple = (mType==='tip' || mType==='refund');
+  const data = {
+    date: selDate,
+    person: $('fPerson').value,
+    type: mType,
+    method: mType==='cashin' ? mMethod : '',
+    amount: Math.round(amt*100)/100,
+    status: simple ? 'done' : $('fStatus').value,
+    confirmer: mType==='cashin' ? $('fConfirmer').value : '',
+    note: $('fNote').value.trim(),
+    photo: mPhoto || '',
+    createdAt: (mId && entries[mId] && entries[mId].createdAt) || Date.now()
+  };
+  const done = ()=>{ closeModal(); };
+  if(mId) ENTRIES_REF.child(mId).set(data).then(done);
+  else ENTRIES_REF.push(data).then(done);
+});
+$('btnDelete').addEventListener('click', ()=>{
+  if(!mId) return;
+  if(confirm('Ye entry delete kar dein?')) ENTRIES_REF.child(mId).remove().then(closeModal);
+});
+
+/* ================= REPORT (Phase 3) ================= */
+function monthDailyRows(y,m){
+  const dim = new Date(y, m+1, 0).getDate();
+  const rows = [];
+  for(let d=1; d<=dim; d++){
+    const k = keyOf(y,m,d);
+    rows.push({ date:k, label:d+' '+MONTHS[m].slice(0,3), t: totals(dayEntries(k)) });
+  }
+  return rows;
+}
+function renderReport(){
+  $('repTitle').textContent = 'Monthly Report — '+MONTHS[curM]+' '+curY;
+  const rows = monthDailyRows(curY, curM);
+  const mt = totals(monthEntries(curY, curM));
+  let h = sumCardsHTML(mt,'Month');
+  h += '<div class="repsec">📅 Day-wise</div><table class="rep"><tr><th>Date</th><th>Chime</th><th>Link</th><th>Cash-in</th><th>Cashout</th><th>Profit</th></tr>';
+  rows.forEach(r=>{
+    h += '<tr><td>'+r.label+'</td><td>'+fmt(r.t.inChime)+'</td><td>'+fmt(r.t.inLink)+'</td><td>'+fmt(r.t.inTotal)+'</td><td>'+fmt(r.t.outTotal)+'</td><td class="'+(r.t.profit>=0?'pos':'neg')+'">'+fmt(r.t.profit)+'</td></tr>';
+  });
+  h += '<tr class="tot"><td>Total</td><td>'+fmt(mt.inChime)+'</td><td>'+fmt(mt.inLink)+'</td><td>'+fmt(mt.inTotal)+'</td><td>'+fmt(mt.outTotal)+'</td><td>'+fmt(mt.profit)+'</td></tr></table>';
+
+  h += '<div class="repsec">👥 Person-wise</div><table class="rep"><tr><th>Person</th><th>Chime</th><th>Link</th><th>Cash-in</th><th>Cashout</th><th>Profit</th></tr>';
+  PEOPLE.forEach(p=>{
+    const t = totals(monthEntries(curY,curM).filter(e=>e.person===p));
+    h += '<tr><td>'+esc(p)+'</td><td>'+fmt(t.inChime)+'</td><td>'+fmt(t.inLink)+'</td><td>'+fmt(t.inTotal)+'</td><td>'+fmt(t.outTotal)+'</td><td class="'+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</td></tr>';
+  });
+  h += '<tr class="tot"><td>Total</td><td>'+fmt(mt.inChime)+'</td><td>'+fmt(mt.inLink)+'</td><td>'+fmt(mt.inTotal)+'</td><td>'+fmt(mt.outTotal)+'</td><td>'+fmt(mt.profit)+'</td></tr></table>';
+  h += '<p class="hint">Sirf Received wale Cash-in aur Completed wale Cashout gine gaye hain. Pending / Not Received totals me nahi hain.</p>';
+  $('reportBody').innerHTML = h;
+}
+$('btnReport').addEventListener('click', ()=>{ view='report'; render(); window.scrollTo(0,0); });
+$('backFromReport').addEventListener('click', ()=>{ view='month'; render(); });
+$('btnPrint').addEventListener('click', ()=>window.print());
+$('btnXlsx').addEventListener('click', ()=>{
+  const rows = monthDailyRows(curY, curM);
+  const daily = [['Date','Chime','Link','Cash-in Total','Cashout','Profit']];
+  rows.forEach(r=>daily.push([r.date, r.t.inChime, r.t.inLink, r.t.inTotal, r.t.outTotal, r.t.profit]));
+  const mt = totals(monthEntries(curY, curM));
+  daily.push(['TOTAL', mt.inChime, mt.inLink, mt.inTotal, mt.outTotal, mt.profit]);
+
+  const byPerson = [['Person','Chime','Link','Cash-in Total','Cashout','Profit']];
+  PEOPLE.forEach(p=>{
+    const t = totals(monthEntries(curY,curM).filter(e=>e.person===p));
+    byPerson.push([p, t.inChime, t.inLink, t.inTotal, t.outTotal, t.profit]);
+  });
+  byPerson.push(['TOTAL', mt.inChime, mt.inLink, mt.inTotal, mt.outTotal, mt.profit]);
+
+  const det = [['Date','Person','Type','Method','Amount','Status','Confirmed By','Note']];
+  Object.values(entries).filter(e=>e.date && e.date.indexOf(curY+'-'+String(curM+1).padStart(2,'0')+'-')===0)
+    .sort((a,b)=> a.date<b.date?-1 : a.date>b.date?1 : (a.createdAt||0)-(b.createdAt||0))
+    .forEach(e=>det.push([e.date, e.person, e.type==='cashin'?'Cash-in':'Cashout', e.method||'', e.amount, e.status, e.confirmer||'', e.note||'']));
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(daily), 'Daily Summary');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(byPerson), 'By Person');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(det), 'All Entries');
+  XLSX.writeFile(wb, 'Victoria-'+MONTHS[curM]+'-'+curY+'.xlsx');
+});
+
+/* ================= SHIFTS + SHIFT .XLSX (screenshot format) ================= */
+let shifts = {};
+function shiftKey(date, person){ return date+'_'+PEOPLE.indexOf(person); }
+db.ref('shifts').on('value', snap=>{ shifts = snap.val()||{}; if(view==='day') renderDay(); });
+
+function fmtTime(ts){
+  const d = new Date(ts); let h = d.getHours(); const min = d.getMinutes();
+  const ap = h>=12 ? 'PM' : 'AM'; h = h%12; if(h===0) h = 12;
+  return String(h).padStart(2,'0')+(min? ':'+String(min).padStart(2,'0') : '')+ap;
+}
+function fmtDMY(k){ const p=parseKey(k); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y; }
+
+function endShift(person){
+  if(!confirm(person+' ki shift end karein?\nIs date ki saari entries ki .xlsx report turant download hogi.')) return;
+  const ts = Date.now();
+  db.ref('shifts').child(shiftKey(selDate, person)).set({date: selDate, person: person, endedAt: ts})
+    .then(()=>buildShiftXlsx(person, selDate, ts));
+}
+
+async function buildShiftXlsx(person, dateKey, endTs){
+  const list = Object.values(entries).filter(e=>e.date===dateKey && e.person===person)
+    .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  const ins = list.filter(e=>e.type==='cashin' && e.status==='received');
+  const chime = ins.filter(e=>e.method!=='Link').map(e=>+e.amount);
+  const link  = ins.filter(e=>e.method==='Link').map(e=>+e.amount);
+  const outs  = list.filter(e=>e.type==='cashout' && e.status==='completed').map(e=>+e.amount);
+  const tips  = list.filter(e=>e.type==='tip').map(e=>+e.amount);
+  const refs  = list.filter(e=>e.type==='refund').map(e=>+e.amount);
+  const sum = a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
+  const sales = sum(ins.map(e=>+e.amount)), cashout = sum(outs), tipT = sum(tips), refT = sum(refs);
+  const profit = Math.round((sales-cashout)*100)/100;
+  const startTs = list.length ? (list[0].createdAt||endTs) : endTs;
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Sheet1');
+  ws.columns = [{width:13},{width:13},{width:13},{width:13},{width:13},{width:14},{width:11},{width:11},{width:15},{width:13}];
+  const thin = {style:'thin', color:{argb:'FF404040'}};
+  const BORD = {top:thin,left:thin,bottom:thin,right:thin};
+  const CTR = {horizontal:'center', vertical:'middle'};
+  function put(ref, val, o){
+    const c = ws.getCell(ref);
+    if(val!==undefined && val!==null && val!=='') c.value = val;
+    o = o||{};
+    if(o.fill) c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:o.fill}};
+    if(o.font) c.font = o.font;
+    c.alignment = o.align || {vertical:'middle'};
+    c.border = BORD;
+    if(o.num) c.numFmt = '#,##0.00';
+    return c;
+  }
+  /* Header */
+  ws.mergeCells('A1:H1');
+  put('A1', 'Victoria Smith 💫', {fill:'FFFFFF00', font:{bold:true, size:14, color:{argb:'FFFF0000'}}, align:CTR});
+  ws.mergeCells('A2:H2');
+  put('A2', 'Name- '+person.toUpperCase(), {fill:'FFE7E6E6', font:{bold:true, size:13, color:{argb:'FF0B2A5B'}}, align:CTR});
+  ws.mergeCells('A3:H3');
+  put('A3', 'Date & Time- '+fmtDMY(dateKey)+' '+fmtTime(startTs)+' TO '+fmtTime(endTs), {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
+  /* Column headers */
+  ws.mergeCells('A4:E4');
+  put('A4', 'Cash in', {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR});
+  ['F','G','H'].forEach((col,i)=>{ ws.mergeCells(col+'4:'+col+'5'); put(col+'4', ['CASH OUT','TIP','Refund'][i], {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR}); });
+  ['Chime','Link','PayPal','Cashapp','Venmo'].forEach((n,i)=>put('ABCDE'[i]+'5', n, {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR}));
+  /* Data rows */
+  const cols = [chime, link, [], [], [], outs, tips, refs];
+  const nRows = Math.max(1, Math.max.apply(null, cols.map(c=>c.length)));
+  for(let r=0; r<nRows; r++){
+    for(let c=0; c<8; c++){
+      const v = cols[c][r];
+      put('ABCDEFGH'[c]+(6+r), (v===undefined? null : v), {fill:'FFD9D9D9', num:true, align:{horizontal:'right', vertical:'middle'}});
+    }
+  }
+  /* TOTAL box */
+  ws.mergeCells('I5:J5');
+  put('I5', 'TOTAL', {fill:'FFFFFF00', font:{bold:true}, align:CTR});
+  const box = [
+    [6,'Sales', sales, 'FFFCE4E4'], [7,'Cashout', cashout, 'FFE2EFDA'], [8,'Tip', tipT, 'FFBDD7EE'], [9,'Refund', refT, 'FFDDEBF7'],
+    [11,'Profit', profit, 'FF70AD47'], [13,'Chime', sum(chime), 'FFFCE5D5'], [14,'Link', sum(link), 'FFDDEBF7'],
+    [15,'PayPal', 0, 'FFFFC000'], [16,'Cashapp', 0, 'FFB4C6E7'], [17,'Venmo', 0, 'FFE4A6E4']
+  ];
+  box.forEach(([row, lab, val, fill])=>{
+    put('I'+row, lab, {fill:fill, font:{bold:true}});
+    put('J'+row, val, {fill:fill, font:{bold:true}, num:true, align:{horizontal:'right', vertical:'middle'}});
+  });
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'REPORT - '+person.toUpperCase()+' ('+fmtDMY(dateKey).replace(/\//g,'-')+').xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+
+render();
+</script>
+</body>
+</html>
