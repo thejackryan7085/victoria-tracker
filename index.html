@@ -106,6 +106,14 @@
   table.rep tr.tot td{font-weight:800;background:rgba(232,182,76,.08)}
   .repsec{font-size:17px;font-weight:800;margin:18px 0 4px}
   .hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+  #pinLock{position:fixed;inset:0;background:linear-gradient(180deg,#081630,#0b1e3a);z-index:200;display:flex;align-items:center;justify-content:center;padding:18px}
+  #pinLock .pinbox{background:var(--navy2);border:1px solid var(--line);border-radius:18px;padding:26px 22px;max-width:340px;width:100%;text-align:center}
+  #pinLock .plogo{font-size:40px}
+  #pinLock h2{font-size:20px;margin:8px 0 4px}
+  #pinLock p{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+  #pinIn{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:13px;font-size:22px;text-align:center;letter-spacing:8px;color-scheme:dark}
+  #pinErr{color:#ff9d97;font-size:13px;min-height:18px;margin:8px 0}
+  #pinGo{width:100%;padding:13px;font-size:16px}
   .hidden{display:none!important}
   @media print{
     body{background:#fff;color:#000}
@@ -118,6 +126,16 @@
 </style>
 </head>
 <body>
+<div id="pinLock">
+  <div class="pinbox">
+    <div class="plogo">👑</div>
+    <h2>Victoria <span style="color:var(--gold)">Smith</span></h2>
+    <p>🔒 Site locked hai — PIN daalo.<br>Is device par ek baar daalne ke baad dobara nahi mangega.</p>
+    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="12">
+    <div id="pinErr"></div>
+    <button class="btn gold" id="pinGo">🔓 Unlock</button>
+  </div>
+</div>
 <div class="wrap">
 
   <header class="top noprint">
@@ -128,6 +146,7 @@
     </div>
     <div class="spacer"></div>
     <button class="btn" id="btnToday">Today</button>
+    <button class="btn" id="btnLock">🔒 Lock</button>
     <button class="btn gold" id="btnReport">📊 Monthly Report</button>
   </header>
 
@@ -255,7 +274,17 @@ function monthEntries(y,m){
   return Object.values(entries).filter(e=>e.date && e.date.indexOf(pre)===0);
 }
 
-ENTRIES_REF.on('value', snap=>{ entries = snap.val()||{}; render(); });
+/* ================= PIN LOCK ================= */
+const PIN_HASH = '3f0ed922954d764f';
+function pinHash(s){ let h1=0xdeadbeef, h2=0x41c6ce57; for(let r=0;r<1000;r++){ for(let i=0;i<s.length;i++){ const ch=s.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); } h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); } return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0'); }
+function pinUnlocked(){ try{ return localStorage.getItem('vt_pin_ok')===PIN_HASH; }catch(e){ return false; } }
+let appStarted = false;
+function startApp(){
+  if(appStarted) return; appStarted = true;
+  ENTRIES_REF.on('value', snap=>{ entries = snap.val()||{}; render(); });
+  db.ref('shifts').on('value', snap=>{ shifts = snap.val()||{}; if(view==='day') renderDay(); });
+  render();
+}
 
 function render(){
   document.getElementById('viewMonth').classList.toggle('hidden', view!=='month');
@@ -314,6 +343,10 @@ document.getElementById('monthPick').addEventListener('change', e=>{
 });
 document.getElementById('btnToday').addEventListener('click', ()=>{
   const t=new Date(); curY=t.getFullYear(); curM=t.getMonth(); selDate=todayKey(); view='day'; render(); window.scrollTo(0,0);
+});
+document.getElementById('btnLock').addEventListener('click', ()=>{
+  try{ localStorage.removeItem('vt_pin_ok'); }catch(e){}
+  location.reload();
 });
 
 /* ================= DAY VIEW ================= */
@@ -524,7 +557,6 @@ $('btnXlsx').addEventListener('click', ()=>{
 /* ================= SHIFTS + SHIFT .XLSX (screenshot format) ================= */
 let shifts = {};
 function shiftKey(date, person){ return date+'_'+PEOPLE.indexOf(person); }
-db.ref('shifts').on('value', snap=>{ shifts = snap.val()||{}; if(view==='day') renderDay(); });
 
 function fmtTime(ts){
   const d = new Date(ts); let h = d.getHours(); const min = d.getMinutes();
@@ -610,7 +642,25 @@ async function buildShiftXlsx(person, dateKey, endTs){
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
 
-render();
+/* ================= PIN BOOT ================= */
+(function(){
+  const lock = document.getElementById('pinLock');
+  if(pinUnlocked()){ lock.style.display='none'; startApp(); return; }
+  render(); // locked state me peeche khaali UI; data tab tak load nahi hoga jab tak PIN na daale
+  const inp = document.getElementById('pinIn'), err = document.getElementById('pinErr');
+  function tryUnlock(){
+    if(pinHash('vt-pin:'+inp.value.trim())===PIN_HASH){
+      try{ localStorage.setItem('vt_pin_ok', PIN_HASH); }catch(e){}
+      lock.style.display='none'; startApp();
+    } else {
+      err.textContent = '❌ Galat PIN — dobara try kro';
+      inp.value='';
+    }
+  }
+  document.getElementById('pinGo').addEventListener('click', tryUnlock);
+  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') tryUnlock(); });
+  setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 300);
+})();
 </script>
 </body>
 </html>
