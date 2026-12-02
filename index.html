@@ -111,9 +111,7 @@
   #pinLock .plogo{font-size:40px}
   #pinLock h2{font-size:20px;margin:8px 0 4px}
   #pinLock p{font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5}
-  #pinIn{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:13px;font-size:22px;text-align:center;letter-spacing:8px;color-scheme:dark}
-  #pinErr{color:#ff9d97;font-size:13px;min-height:18px;margin:8px 0}
-  #pinGo{width:100%;padding:13px;font-size:16px}
+  .authin{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;font-size:16px;margin-bottom:10px;color-scheme:dark}
   .hidden{display:none!important}
   @media print{
     body{background:#fff;color:#000}
@@ -130,10 +128,13 @@
   <div class="pinbox">
     <div class="plogo">👑</div>
     <h2>Victoria <span style="color:var(--gold)">Smith</span></h2>
-    <p>🔒 Site locked hai — PIN daalo.<br>Is device par ek baar daalne ke baad dobara nahi mangega.</p>
-    <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="12">
-    <div id="pinErr"></div>
-    <button class="btn gold" id="pinGo">🔓 Unlock</button>
+    <div id="authBox">
+      <p>🔑 Apne Email aur Password se login kro.<br>Login is device par yaad rahega — baar-baar nahi karna padega.</p>
+      <input id="authEmail" class="authin" type="email" autocomplete="username" placeholder="Email">
+      <input id="authPass" class="authin" type="password" autocomplete="current-password" placeholder="Password">
+      <button class="btn gold" id="authGo" style="width:100%;padding:13px;font-size:16px">Login</button>
+      <div id="authErr" style="color:#ff9d97;font-size:13px;min-height:18px;margin-top:8px"></div>
+    </div>
   </div>
 </div>
 <div class="wrap">
@@ -213,6 +214,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script>
@@ -274,10 +276,6 @@ function monthEntries(y,m){
   return Object.values(entries).filter(e=>e.date && e.date.indexOf(pre)===0);
 }
 
-/* ================= PIN LOCK ================= */
-const PIN_HASH = '3f0ed922954d764f';
-function pinHash(s){ let h1=0xdeadbeef, h2=0x41c6ce57; for(let r=0;r<1000;r++){ for(let i=0;i<s.length;i++){ const ch=s.charCodeAt(i); h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677); } h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909); h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909); } return (h2>>>0).toString(16).padStart(8,'0')+(h1>>>0).toString(16).padStart(8,'0'); }
-function pinUnlocked(){ try{ return localStorage.getItem('vt_pin_ok')===PIN_HASH; }catch(e){ return false; } }
 let appStarted = false;
 function startApp(){
   if(appStarted) return; appStarted = true;
@@ -345,8 +343,8 @@ document.getElementById('btnToday').addEventListener('click', ()=>{
   const t=new Date(); curY=t.getFullYear(); curM=t.getMonth(); selDate=todayKey(); view='day'; render(); window.scrollTo(0,0);
 });
 document.getElementById('btnLock').addEventListener('click', ()=>{
-  try{ localStorage.removeItem('vt_pin_ok'); }catch(e){}
-  location.reload();
+  try{ firebase.auth().signOut().finally(()=>location.reload()); setTimeout(()=>location.reload(), 1500); }
+  catch(e){ location.reload(); }
 });
 
 /* ================= DAY VIEW ================= */
@@ -642,24 +640,31 @@ async function buildShiftXlsx(person, dateKey, endTs){
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
 }
 
-/* ================= PIN BOOT ================= */
+/* ================= LOGIN BOOT ================= */
 (function(){
   const lock = document.getElementById('pinLock');
-  if(pinUnlocked()){ lock.style.display='none'; startApp(); return; }
-  render(); // locked state me peeche khaali UI; data tab tak load nahi hoga jab tak PIN na daale
-  const inp = document.getElementById('pinIn'), err = document.getElementById('pinErr');
-  function tryUnlock(){
-    if(pinHash('vt-pin:'+inp.value.trim())===PIN_HASH){
-      try{ localStorage.setItem('vt_pin_ok', PIN_HASH); }catch(e){}
-      lock.style.display='none'; startApp();
-    } else {
-      err.textContent = '❌ Galat PIN — dobara try kro';
-      inp.value='';
+  const ALLOWED_EMAIL = 'victoria.smith.7077@gmail.com';
+  render(); // login screen ke peeche khaali UI; data login ke baad hi load hoga
+  firebase.auth().onAuthStateChanged(user=>{
+    if(user && user.email===ALLOWED_EMAIL){ lock.style.display='none'; startApp(); }
+    else if(user){
+      firebase.auth().signOut();
+      const ae = document.getElementById('authErr');
+      if(ae) ae.textContent = '❌ Ye email allowed nahi hai — sahi email se login kro';
     }
-  }
-  document.getElementById('pinGo').addEventListener('click', tryUnlock);
-  inp.addEventListener('keydown', e=>{ if(e.key==='Enter') tryUnlock(); });
-  setTimeout(()=>{ try{ inp.focus(); }catch(e){} }, 300);
+  });
+  document.getElementById('authGo').addEventListener('click', ()=>{
+    const ae = document.getElementById('authErr');
+    const em = document.getElementById('authEmail').value.trim();
+    const pw = document.getElementById('authPass').value;
+    if(!em || !pw){ ae.textContent = '❌ Email aur Password dono daalo'; return; }
+    ae.textContent = '';
+    firebase.auth().signInWithEmailAndPassword(em, pw).catch(e=>{
+      if(e && e.code==='auth/invalid-email') ae.textContent = '❌ Email sahi nahi hai';
+      else ae.textContent = '❌ Email ya Password galat hai — dobara try kro';
+    });
+  });
+  document.getElementById('authPass').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('authGo').click(); });
 })();
 </script>
 </body>
