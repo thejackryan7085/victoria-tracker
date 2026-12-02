@@ -59,8 +59,11 @@
   .person h3{font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .person h3 .net{margin-left:auto;font-size:14px;color:var(--muted)}
   .person h3 .net b{font-size:16px}
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-  @media(max-width:700px){ .cols{grid-template-columns:1fr} }
+  .cols{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
+  #personList{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+  @media(max-width:1100px){ #personList{grid-template-columns:repeat(2,1fr)} }
+  @media(max-width:620px){ #personList{grid-template-columns:1fr} }
+  #personList .person{margin-bottom:0}
   .colbox{background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px}
   .colbox h4{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);display:flex;align-items:center}
   .colbox h4 .ctot{margin-left:auto;color:var(--ink);font-size:14px;letter-spacing:0;text-transform:none}
@@ -361,10 +364,11 @@ function renderDay(){
       '<span style="font-size:13px;color:var(--muted)">🕐 Shift:</span>'+
       '<input class="shiftin" id="shiftin-'+PEOPLE.indexOf(person)+'" placeholder="ex: 12am to 06am" value="'+esc(sh&&sh.timing?sh.timing:'')+'">'+
       '<button class="btn small" data-shiftsave="'+esc(person)+'">Set Time</button>'+
-      (ended ? '<span class="badge b-comp">✓ SHIFT ENDED · '+new Date(sh.endedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'</span>'+
+      (ended ? '<span class="badge b-comp">✓ SHIFT ENDED'+(sh.timing?' · '+esc(sh.timing):'')+'</span>'+
              '<button class="btn small" data-shiftxlsx="'+esc(person)+'">⬇ Shift .xlsx</button>'+
              '<button class="btn small" data-shiftreopen="'+esc(person)+'">↩ Reopen</button>'
-          : '<button class="btn small gold" data-shiftend="'+esc(person)+'">🏁 End Shift (.xlsx)</button>')+
+          : (sh && sh.timing ? '<button class="btn small gold" data-shiftend="'+esc(person)+'">🏁 End Shift (.xlsx)</button>'
+             : '<span style="font-size:12.5px;color:var(--amber)">⏳ Pehle shift time set kro — tabhi End Shift report banegi</span>'))+
       '</div>'+
       '<div class="cols">'+
       '<div class="colbox"><h4>💰 Cash-in <span class="ctot">'+fmt(t.inTotal)+'</span></h4>'+
@@ -545,7 +549,6 @@ async function buildShiftXlsx(person, dateKey, endTs){
   const outs  = list.filter(e=>e.type==='cashout' && e.status==='completed').map(e=>+e.amount);
   const sum = a=>Math.round(a.reduce((x,y)=>x+y,0)*100)/100;
   const sales = sum(ins.map(e=>+e.amount)), cashout = sum(outs);
-  const startTs = list.length ? (list[0].createdAt||endTs) : endTs;
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Sheet1');
@@ -571,8 +574,8 @@ async function buildShiftXlsx(person, dateKey, endTs){
   put('A2', 'Name- '+person.toUpperCase(), {fill:'FFE7E6E6', font:{bold:true, size:13, color:{argb:'FF0B2A5B'}}, align:CTR});
   ws.mergeCells('A3:C3');
   const shRec = shifts[shiftKey(dateKey, person)];
-  const timingTxt = (shRec && shRec.timing) ? shRec.timing : (fmtTime(startTs)+' TO '+fmtTime(endTs));
-  put('A3', 'Date & Time- '+fmtDMY(dateKey)+' '+timingTxt, {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
+  const timingTxt = (shRec && shRec.timing) ? shRec.timing : '';
+  put('A3', 'Date & Time- '+fmtDMY(dateKey)+(timingTxt?' '+timingTxt:''), {fill:'FF7030A0', font:{bold:true, size:11, color:{argb:'FFFFFFFF'}}, align:CTR});
   /* Column headers */
   ws.mergeCells('A4:B4');
   put('A4', 'Cash in', {fill:'FFBDD7EE', font:{bold:true, italic:true}, align:CTR});
