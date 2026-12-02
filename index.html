@@ -402,9 +402,14 @@ function renderDay(){
   document.getElementById('personList').innerHTML = html;
   document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click', ()=>openModal({person:b.getAttribute('data-person'), type:b.getAttribute('data-add')})));
   document.querySelectorAll('[data-editbtn]').forEach(b=>b.addEventListener('click', ev=>{ ev.stopPropagation(); openModal({id:b.getAttribute('data-editbtn')}); }));
-  document.querySelectorAll('[data-shiftend]').forEach(b=>b.addEventListener('click', ()=>endShift(b.getAttribute('data-shiftend'))));
+  document.querySelectorAll('[data-shiftend]').forEach(b=>b.addEventListener('click', ()=>endShift(b.getAttribute('data-shiftend'), b)));
   document.querySelectorAll('[data-shiftxlsx]').forEach(b=>b.addEventListener('click', ()=>{ const p=b.getAttribute('data-shiftxlsx'); const s=shifts[shiftKey(selDate,p)]; buildShiftXlsx(p, selDate, s?s.endedAt:Date.now()); }));
-  document.querySelectorAll('[data-shiftreopen]').forEach(b=>b.addEventListener('click', ()=>{ const p=b.getAttribute('data-shiftreopen'); if(confirm(p+' ki shift reopen karein?')) db.ref('shifts').child(shiftKey(selDate,p)).remove(); }));
+  document.querySelectorAll('[data-shiftreopen]').forEach(b=>b.addEventListener('click', ()=>{
+    const p=b.getAttribute('data-shiftreopen'); const now=Date.now();
+    if(reopenArm.person!==p || now-reopenArm.ts>4000){ reopenArm={person:p, ts:now}; b.textContent='↩ Pakka Reopen? Phir dabao'; return; }
+    reopenArm={person:null, ts:0};
+    db.ref('shifts').child(shiftKey(selDate,p)).remove();
+  }));
 }
 document.getElementById('backMonth').addEventListener('click', ()=>{ view='month'; render(); });
 function shiftDay(n){ const p=parseKey(selDate); const d=new Date(p.y,p.m,p.d+n); selDate=keyOf(d.getFullYear(),d.getMonth(),d.getDate()); render(); window.scrollTo(0,0); }
@@ -418,10 +423,12 @@ function fillPersonOptions(sel){
   $('fPerson').innerHTML = PEOPLE.map(p=>'<option'+(p===sel?' selected':'')+'>'+esc(p)+'</option>').join('');
 }
 function fillStatusOptions(){
+  const cur = $('fStatus').value;
   const opts = mType==='cashin'
     ? [['pending','⏳ Pending'],['received','✓ Received'],['not_received','✗ Not Received']]
     : [['pending','⏳ Pending'],['completed','✓ Completed']];
   $('fStatus').innerHTML = opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('');
+  if(opts.some(o=>o[0]===cur)) $('fStatus').value = cur; // method/type badalne par status reset na ho
 }
 function syncModalType(){
   const simple = (mType==='tip' || mType==='refund');
@@ -434,6 +441,7 @@ function syncModalType(){
 }
 function openModal(o){
   mPhoto = '';
+  delArm = false; $('btnDelete').textContent = 'Delete';
   $('photoPrev').style.display='none'; $('fPhoto').value='';
   if(o.id){
     const e = entries[o.id]; if(!e) return;
@@ -500,9 +508,16 @@ $('btnSave').addEventListener('click', ()=>{
   if(mId) ENTRIES_REF.child(mId).set(data).then(done);
   else ENTRIES_REF.push(data).then(done);
 });
+let delArm = false;
 $('btnDelete').addEventListener('click', ()=>{
   if(!mId) return;
-  if(confirm('Ye entry delete kar dein?')) ENTRIES_REF.child(mId).remove().then(closeModal);
+  if(!delArm){
+    delArm = true;
+    $('btnDelete').textContent = 'Pakka delete? Phir se dabao';
+    setTimeout(()=>{ delArm=false; $('btnDelete').textContent='Delete'; }, 3500);
+    return;
+  }
+  ENTRIES_REF.child(mId).remove().then(closeModal);
 });
 
 /* ================= REPORT (Phase 3) ================= */
@@ -566,6 +581,7 @@ $('btnXlsx').addEventListener('click', ()=>{
 
 /* ================= SHIFTS + SHIFT .XLSX (screenshot format) ================= */
 let shifts = {};
+let reopenArm = {person:null, ts:0};
 function shiftKey(date, person){ return date+'_'+PEOPLE.indexOf(person); }
 db.ref('shifts').on('value', snap=>{ shifts = snap.val()||{}; if(view==='day') renderDay(); });
 
@@ -576,8 +592,15 @@ function fmtTime(ts){
 }
 function fmtDMY(k){ const p=parseKey(k); return String(p.d).padStart(2,'0')+'/'+String(p.m+1).padStart(2,'0')+'/'+p.y; }
 
-function endShift(person){
-  if(!confirm(person+' ki shift end karein?\nIs date ki saari entries ki .xlsx report turant download hogi.')) return;
+let shiftArm = {person:null, ts:0};
+function endShift(person, btn){
+  const now = Date.now();
+  if(shiftArm.person!==person || now-shiftArm.ts>4000){
+    shiftArm = {person:person, ts:now};
+    if(btn) btn.textContent = '🏁 Pakka End Shift? Phir se dabao';
+    return;
+  }
+  shiftArm = {person:null, ts:0};
   const ts = Date.now();
   db.ref('shifts').child(shiftKey(selDate, person)).set({date: selDate, person: person, endedAt: ts})
     .then(()=>buildShiftXlsx(person, selDate, ts));
