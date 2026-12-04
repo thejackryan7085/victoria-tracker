@@ -53,6 +53,24 @@
   .cell .pend{position:absolute;top:6px;right:7px;font-size:10.5px;color:var(--amber);font-weight:700}
   @media(max-width:640px){ .cell{min-height:70px;padding:5px 6px} .cell .ln{font-size:10px} .cell .dnum{font-size:13px} }
 
+  .callist{display:none}
+  .lrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .lrow:hover{border-color:var(--gold)}
+  .lrow.today{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .lchip{flex:0 0 46px;text-align:center;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:6px 0}
+  .lchip .ld{font-size:17px;font-weight:800;line-height:1.1}
+  .lchip .lw{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .lmid{flex:1;min-width:0}
+  .lmid .lr{font-size:12.5px;color:var(--muted);line-height:1.5}
+  .lmid .lr b{font-size:14.5px;font-weight:700}
+  .lprof{text-align:right;flex:0 0 auto}
+  .lprof .lab{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .lprof .val{font-size:16.5px;font-weight:800;margin-top:2px}
+  .lempty{color:var(--muted);font-size:13px}
+  .ltag{font-size:9.5px;font-weight:800;color:var(--gold);letter-spacing:.6px}
+  .lpend{font-size:11px;color:var(--amber);font-weight:700}
+  @media(max-width:640px){ .cal{display:none} .callist{display:block} }
+
   .dayhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
   .dayhead .dtitle{font-size:20px;font-weight:800}
   .person{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
@@ -161,6 +179,7 @@
     </div>
     <div class="sumcards" id="monthSums"></div>
     <div class="cal"><div class="calgrid" id="calGrid"></div></div>
+    <div class="callist" id="calList"></div>
     <p class="hint">Kisi bhi date par click karo — us din ki saari entries khul jayengi. Sirf <b>Received</b> wale Cash-in aur <b>Completed</b> wale Cashout hi totals me gine jate hain.</p>
   </section>
 
@@ -331,6 +350,30 @@ function renderMonth(){
   document.getElementById('calGrid').innerHTML = html;
   document.querySelectorAll('#calGrid .cell[data-date]').forEach(c=>{
     c.addEventListener('click', ()=>{ selDate = c.getAttribute('data-date'); view='day'; render(); window.scrollTo(0,0); });
+  });
+
+  /* mobile list view (same data, presentation only) */
+  let lhtml = '';
+  for(let d=1; d<=dim; d++){
+    const k = keyOf(curY,curM,d);
+    const list = dayEntries(k);
+    const t = totals(list);
+    const pend = list.filter(e=>e.status==='pending').length;
+    const dow = dows[new Date(curY,curM,d).getDay()];
+    let mid, right = '';
+    if(list.length){
+      mid = '<div class="lr">Cashin <b class="pos">'+fmt(t.inTotal)+'</b></div>'+
+            '<div class="lr">Cashout <b class="neg">'+fmt(t.outTotal)+'</b></div>'+(pend?'<div class="lpend">⏳ '+pend+' pending</div>':'');
+      right = '<div class="lprof"><div class="lab">Profit</div><div class="val '+(t.profit>=0?'pos':'neg')+'">'+fmt(t.profit)+'</div></div>';
+    } else {
+      mid = '<div class="lempty">'+(k===tk?'Today — koi entry nahi':'Koi entry nahi')+'</div>';
+      if(k===tk) right = '<div class="ltag">TODAY</div>';
+    }
+    lhtml += '<div class="lrow'+(k===tk?' today':'')+'" data-date="'+k+'"><div class="lchip"><div class="ld">'+d+'</div><div class="lw">'+dow+'</div></div><div class="lmid">'+mid+'</div>'+right+'</div>';
+  }
+  document.getElementById('calList').innerHTML = lhtml;
+  document.querySelectorAll('#calList .lrow').forEach(rw=>{
+    rw.addEventListener('click', ()=>{ selDate = rw.getAttribute('data-date'); view='day'; render(); window.scrollTo(0,0); });
   });
 }
 
